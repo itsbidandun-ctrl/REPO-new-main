@@ -1,0 +1,29 @@
+name: Build APK
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o random_catcher_flutter.zip
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - run: |
+          flutter create --platforms=android --org click.bidandun --project-name random_catcher .
+          rm -rf test
+          flutter pub add http shared_preferences url_launcher video_player
+          flutter pub add dev:flutter_launcher_icons
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' $M
+          sed -i 's|android:label="[^"]*"|android:label="Random Catcher"|' $M
+          sed -i 's|^flutter:$|flutter:\n  assets:\n    - assets/icon.png|' pubspec.yaml
+          printf 'flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: assets/icon.png\n' > flutter_launcher_icons.yaml
+          dart run flutter_launcher_icons
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          
